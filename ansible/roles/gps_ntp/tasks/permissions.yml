@@ -47,3 +47,21 @@
   notify:
     - Reload systemd
     - Restart chrony
+
+# Without this unit, network-online.target is reached as soon as
+# NetworkManager has started, before any interface is up, and ordering chrony
+# after it guarantees nothing.
+- name: Make network-online.target wait for NetworkManager
+  ansible.builtin.systemd:
+    name: NetworkManager-wait-online.service
+    enabled: true
+
+- name: Deploy chrony restart drop-in
+  ansible.builtin.template:
+    src: chrony-restart.conf.j2
+    dest: /etc/systemd/system/chrony.service.d/restart.conf
+    owner: root
+    group: root
+    mode: "0644"
+  notify:
+    - Reload systemd

@@ -1,0 +1,6 @@
+{{ ansible_managed | comment }}
+[Service]
+# chronyd exits if it starts before a hwtimestamp interface is up, and the
+# packaged unit never retries.
+Restart=on-failure
+RestartSec=5
