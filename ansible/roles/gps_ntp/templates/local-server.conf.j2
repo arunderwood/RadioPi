@@ -13,7 +13,9 @@ allow {{ net }}
 
 {% if gps_ntp_hwtimestamp_interfaces %}
 # Timestamp NTP packets in the NIC rather than the kernel. Received packets
-# the NIC fails to timestamp get a kernel timestamp instead.
+# the NIC fails to timestamp get a kernel timestamp instead, but failing to
+# enable it at all is fatal: chronyd will not start while a named interface
+# is down. The chrony unit drop-ins order it after the network and retry.
 {% for iface in gps_ntp_hwtimestamp_interfaces %}
 hwtimestamp {{ iface }}
 {% endfor %}
