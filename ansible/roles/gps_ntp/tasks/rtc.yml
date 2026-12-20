@@ -1,0 +1,25 @@
+---
+- name: Install the GPS HAT RTC reader
+  ansible.builtin.copy:
+    src: gps-hat-rtc
+    dest: /usr/local/sbin/gps-hat-rtc
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Deploy the GPS HAT RTC boot service
+  ansible.builtin.template:
+    src: gps-hat-rtc.service.j2
+    dest: /etc/systemd/system/gps-hat-rtc.service
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Reload systemd
+
+# Enabled but never started here: the unit only makes sense during boot.
+- name: Enable the GPS HAT RTC boot service
+  ansible.builtin.systemd:
+    name: gps-hat-rtc.service
+    enabled: true
+    daemon_reload: true
+  when: not ansible_check_mode

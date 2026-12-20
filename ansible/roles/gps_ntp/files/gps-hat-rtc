@@ -1,0 +1,96 @@
+#!/usr/bin/python3
+"""Set the system clock from the battery-backed RTC inside the GPS HAT's module.
+
+Usage: gps-hat-rtc SERIAL_DEVICE
+
+The RTC has no kernel driver: it is only reachable through the module's own
+serial commands, so this must have the port to itself.
+"""
+
+import os
+import re
+import select
+import sys
+import termios
+import time
+import tty
+from datetime import datetime, timezone
+from functools import reduce
+from operator import xor
+
+QUERY = b"$PMTK435*30\r\n"
+REPLY = re.compile(
+    rb"\$(PMTK535,(\d+),(\d+),(\d+),(\d+),(\d+),(\d+))\*([0-9A-F]{2})"
+)
+ATTEMPTS = 5
+REPLY_TIMEOUT = 1.5
+
+# The module reports whole seconds and ticks them over 0.8 to 0.9 s late, so a
+# good RTC can read almost 2 s behind. chrony.conf's makestep threshold has to
+# stay above that too.
+TOLERANCE = 3
+
+# Rejects the dates a module invents after losing its RTC, including ones a
+# 1024-week GPS rollover (19.6 years) out.
+MAX_AHEAD = 5 * 365 * 86400
+
+
+def parse_reply(data):
+    for match in REPLY.finditer(data):
+        body, *fields, checksum = match.groups()
+        if reduce(xor, body) != int(checksum, 16):
+            continue
+        try:
+            return datetime(*map(int, fields), tzinfo=timezone.utc)
+        except ValueError:
+            continue
+    return None
+
+
+def read_rtc(device):
+    fd = os.open(device, os.O_RDWR | os.O_NOCTTY | os.O_NONBLOCK)
+    try:
+        tty.setraw(fd)
+        attrs = termios.tcgetattr(fd)
+        attrs[2] |= termios.CLOCAL | termios.CREAD
+        attrs[4] = attrs[5] = termios.B9600
+        termios.tcsetattr(fd, termios.TCSANOW, attrs)
+
+        for _ in range(ATTEMPTS):
+            os.write(fd, QUERY)
+            data = b""
+            deadline = time.monotonic() + REPLY_TIMEOUT
+            while (left := deadline - time.monotonic()) > 0:
+                if select.select([fd], [], [], left)[0]:
+                    data += os.read(fd, 4096)
+                    if rtc := parse_reply(data):
+                        return rtc
+        return None
+    finally:
+        os.close(fd)
+
+
+def main():
+    rtc = read_rtc(sys.argv[1])
+    if rtc is None:
+        sys.exit("No RTC reply from the GPS module; clock left alone")
+
+    now = datetime.now(timezone.utc)
+    ahead = (rtc - now).total_seconds()
+    readings = f"RTC {rtc:%F %T}, system clock {now:%F %T} UTC"
+
+    if abs(ahead) <= TOLERANCE:
+        print(f"Clock already right: {readings}")
+    elif ahead < 0:
+        # fake-hwclock restores a time from before the shutdown, so a working
+        # RTC can never be behind it.
+        sys.exit(f"RTC lost its time, check the HAT's coin cell: {readings}")
+    elif ahead > MAX_AHEAD:
+        sys.exit(f"RTC time is implausible, clock left alone: {readings}")
+    else:
+        time.clock_settime(time.CLOCK_REALTIME, rtc.timestamp())
+        print(f"Clock moved forward {ahead:.0f} s: {readings}")
+
+
+if __name__ == "__main__":
+    main()

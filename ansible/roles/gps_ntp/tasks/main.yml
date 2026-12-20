@@ -14,6 +14,9 @@
 - name: Configure permissions and service drop-ins
   ansible.builtin.import_tasks: permissions.yml
 
+- name: Configure the GPS HAT RTC boot service
+  ansible.builtin.import_tasks: rtc.yml
+
 - name: Ensure gpsd and chrony are enabled and running
   ansible.builtin.service:
     name: "{{ item }}"
