@@ -13,9 +13,11 @@ server {{ server }} iburst nts
 {% endfor %}
 
 # SHM refclock is shared memory driver, populated by gpsd and read by chrony.
-# It is SHM 2.
+# gpsd numbers the units by device order in /etc/default/gpsd: 0 and 1 belong
+# to the serial port, 2 is /dev/pps0. Unit 2 is time of day already aligned to
+# the PPS edge; unit 0 is the raw serial time, late by the sentence delay.
 # refid is what we want to call this source = NMEA.
-# offset is the hand-tuned per-receiver delay.
+# offset corrects a constant error; unit 2 has none.
 # precision: 1e-3 = 1 ms (NMEA is not very precise).
 # poll 0 = poll every 2^0 = 1 second.
 # filter N = average of N most recent readings (NMEA can be jumpy).
@@ -57,8 +59,11 @@ maxupdateskew 100.0
 rtcsync
 
 # Step the system clock instead of slewing it if the adjustment is larger than
-# one second, but only in the first three clock updates.
-makestep 1 3
+# three seconds, but only in the first three clock updates. The threshold stays
+# above the 2 s error gps-hat-rtc.service can leave behind: after a step that
+# small, chrony takes a refclock sample stamped just before it as current, and
+# the bad sample keeps PPS from being selected for minutes.
+makestep 3 3
 
 # Get TAI-UTC offset and leap seconds from the tz database's leap second list.
 # Not leapsectz right/UTC: Debian 13 ships the right/ zones only in

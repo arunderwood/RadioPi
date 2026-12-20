@@ -1,0 +1,19 @@
+{{ ansible_managed | comment }}
+[Unit]
+Description=Set the system clock from the GPS HAT's RTC
+# fake-hwclock overwrites the clock unconditionally, so it has to go first.
+After=fake-hwclock-load.service
+# gpsd takes over the serial port, and chrony needs a sane clock to validate
+# NTS certificates.
+Before=gpsd.service chrony.service
+# Boot only: once gpsd is running it would compete for the module's replies.
+RefuseManualStart=yes
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/local/sbin/gps-hat-rtc {{ gps_ntp_serial_device }}
+TimeoutStartSec=15
+
+[Install]
+WantedBy=multi-user.target

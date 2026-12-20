@@ -8,8 +8,11 @@ gps_ntp_serial_device: /dev/ttyAMA0
 # PPS character device created by the pps-gpio overlay.
 gps_ntp_pps_device: /dev/pps0
 
-# Per-receiver hand-tuned NMEA offset (seconds). Override in host_vars.
-gps_ntp_nmea_offset: 0.265
+# Correction (seconds) for the SHM 2 refclock. Zero because gpsd fills that
+# unit from the PPS edge, not from when the serial sentence arrived, so there
+# is no receiver delay to cancel. PPS locks to this source and picks the wrong
+# second once the error passes 0.5 s.
+gps_ntp_nmea_offset: 0.0
 gps_ntp_nmea_filter: 3
 gps_ntp_nmea_precision: 1e-3
 
