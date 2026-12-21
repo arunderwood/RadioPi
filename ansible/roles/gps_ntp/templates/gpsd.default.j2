@@ -3,8 +3,11 @@
 # They need to be read/writeable, either by user gpsd or the group dialout.
 DEVICES="{{ gps_ntp_serial_device }} {{ gps_ntp_pps_device }}"
 
-# Other options you want to pass to gpsd
-GPSD_OPTIONS="-n -r"
+# -n: read the receiver with no client attached, so chrony always gets time.
+# No -r: it lets gpsd send chrony time while the receiver has no fix.
+GPSD_OPTIONS="-n"
 
-# Automatically hot add/remove USB GPS devices via gpsdctl
-USBAUTO="true"
+# The receiver is on the UART. gpsd's udev rules match common USB serial chips
+# (FTDI, PL2303, CP210x), so hot-adding would hand gpsd any such adapter
+# plugged in later.
+USBAUTO="false"

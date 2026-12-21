@@ -1,5 +1,0 @@
-{{ ansible_managed | comment }}
-[Unit]
-# network-online: chronyd needs its hwtimestamp interface up when it starts.
-After=gpsd.service network-online.target
-Wants=gpsd.service network-online.target

@@ -12,17 +12,18 @@ confdir /etc/chrony/conf.d
 server {{ server }} iburst nts
 {% endfor %}
 
-# SHM refclock is shared memory driver, populated by gpsd and read by chrony.
-# gpsd numbers the units by device order in /etc/default/gpsd: 0 and 1 belong
-# to the serial port, 2 is /dev/pps0. Unit 2 is time of day already aligned to
-# the PPS edge; unit 0 is the raw serial time, late by the sentence delay.
+# Time of day from gpsd, over a Unix socket that only root can connect to. gpsd
+# looks for the socket by the receiver's device name.
+# The time is already aligned to the PPS edge, and gpsd sends it only once the
+# receiver has a fix.
 # refid is what we want to call this source = NMEA.
-# offset corrects a constant error; unit 2 has none.
-# precision: 1e-3 = 1 ms (NMEA is not very precise).
+# offset corrects a constant error; this feed has none.
+# precision: 1e-3 = 1 ms, deliberately loose: it only has to name the second.
 # poll 0 = poll every 2^0 = 1 second.
-# filter N = average of N most recent readings (NMEA can be jumpy).
+# filter 1: gpsd sends one sample a second, and with a longer filter chronyd
+# waits for four before each update, so the source looks unreachable in between.
 # noselect: never selected as a sync source on its own — used only to lock PPS.
-refclock SHM 2 refid NMEA offset {{ gps_ntp_nmea_offset }} precision {{ gps_ntp_nmea_precision }} poll 0 filter {{ gps_ntp_nmea_filter }} noselect
+refclock SOCK /run/chrony.{{ gps_ntp_serial_device | basename }}.sock refid NMEA offset {{ gps_ntp_nmea_offset }} precision {{ gps_ntp_nmea_precision }} poll 0 filter 1 noselect
 
 # PPS refclock — /dev/pps0 from the pps-gpio overlay.
 # lock NMEA: combine with the NMEA source for time-of-day info.
