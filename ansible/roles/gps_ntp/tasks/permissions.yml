@@ -18,10 +18,10 @@
     group: root
     mode: "0755"
 
-- name: Deploy gpsd SHM permissions drop-in
+- name: Deploy gpsd chrony-socket drop-in
   ansible.builtin.template:
-    src: gpsd-shm-permissions.conf.j2
-    dest: /etc/systemd/system/gpsd.service.d/shm-permissions.conf
+    src: gpsd-chrony-sock.conf.j2
+    dest: /etc/systemd/system/gpsd.service.d/chrony-sock.conf
     owner: root
     group: root
     mode: "0644"
@@ -37,10 +37,19 @@
     group: root
     mode: "0755"
 
-- name: Deploy chrony after-gpsd drop-in
+# Ordering chrony after gpsd would form a cycle with gpsd's own drop-in.
+- name: Remove the drop-in that orders chrony after gpsd
+  ansible.builtin.file:
+    path: /etc/systemd/system/chrony.service.d/after-gpsd.conf
+    state: absent
+  notify:
+    - Reload systemd
+    - Restart chrony
+
+- name: Deploy chrony network-online drop-in
   ansible.builtin.template:
-    src: chrony-after-gpsd.conf.j2
-    dest: /etc/systemd/system/chrony.service.d/after-gpsd.conf
+    src: chrony-network-online.conf.j2
+    dest: /etc/systemd/system/chrony.service.d/network-online.conf
     owner: root
     group: root
     mode: "0644"

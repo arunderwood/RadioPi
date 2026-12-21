@@ -1,0 +1,7 @@
+{{ ansible_managed | comment }}
+[Unit]
+# chronyd needs its hwtimestamp interface up when it starts.
+After=network-online.target
+# gpsd stops whenever chrony stops (PartOf= in its own drop-in), so starting
+# chrony has to bring it back.
+Wants=network-online.target gpsd.service

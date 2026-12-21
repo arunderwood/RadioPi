@@ -1,0 +1,7 @@
+{{ ansible_managed | comment }}
+[Unit]
+# gpsd connects to chronyd's socket once, when it opens the receiver, and never
+# retries. It has to start after chronyd has created the socket, and restart
+# whenever chronyd does.
+After=chrony.service
+PartOf=chrony.service
